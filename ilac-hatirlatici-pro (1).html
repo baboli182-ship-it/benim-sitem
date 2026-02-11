@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#4F46E5">
+    <title>İlaç Hatırlatıcı Pro</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            overflow-x: hidden;
+        }
+        .safe-area {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .animate-pulse-slow {
+            animation: pulse 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Icon Component
+        const Icon = ({ name, size = 24, className = "" }) => {
+            const icons = {
+                plus: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>,
+                pill: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"></path><path d="m8.5 8.5 7 7"></path></svg>,
+                clock: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>,
+                bell: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>,
+                trash: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="3 6 5 6 21 6"></polyline><path d="m19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>,
+                edit: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>,
+                check: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="20 6 9 17 4 12"></polyline></svg>,
+                x: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>,
+                droplet: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>,
+                calendar: <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>,
+            };
+            return icons[name] || null;
+        };
+
+        function IlacHatirlatici() {
+            const [ilaclar, setIlaclar] = useState([]);
+            const [showAddForm, setShowAddForm] = useState(false);
+            const [editingId, setEditingId] = useState(null);
+            const [showNotification, setShowNotification] = useState(null);
+            const [formData, setFormData] = useState({
+                isim: '',
+                tur: 'tablet', // tablet, kapsul, surup, damla, merhem
+                dozMiktar: 1,
+                toplamStok: 30,
+                gunlukSayi: 3,
+                ilkSaat: '09:00',
+                saatArasi: 8, // kaç saatte bir
+                birSaatOnce: true,
+                besOnce: true,
+                saatler: []
+            });
+
+            const ilacTurleri = [
+                { value: 'tablet', label: 'Tablet', birim: 'adet', icon: '💊' },
+                { value: 'kapsul', label: 'Kapsül', birim: 'adet', icon: '⚫' },
+                { value: 'surup', label: 'Şurup', birim: 'ml', icon: '🍶' },
+                { value: 'damla', label: 'Damla', birim: 'damla', icon: '💧' },
+                { value: 'merhem', label: 'Merhem/Krem', birim: 'gr', icon: '🧴' }
+            ];
+
+            // LocalStorage'dan verileri yükle
+            useEffect(() => {
+                const stored = localStorage.getItem('ilaclar_v2');
+                if (stored) {
+                    try {
+                        setIlaclar(JSON.parse(stored));
+                    } catch (e) {
+                        console.error('Veri yükleme hatası:', e);
+                    }
+                }
+            }, []);
+
+            // Verileri kaydet
+            const saveIlaclar = (yeniIlaclar) => {
+                setIlaclar(yeniIlaclar);
+                localStorage.setItem('ilaclar_v2', JSON.stringify(yeniIlaclar));
+            };
+
+            // Bildirim izni iste
+            useEffect(() => {
+                if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission();
+                }
+            }, []);
+
+            // Saatleri otomatik hesapla
+            const hesaplaSaatler = (ilkSaat, gunlukSayi, saatArasi) => {
+                const saatler = [];
+                const [saat, dakika] = ilkSaat.split(':').map(Number);
+                let toplamDakika = saat * 60 + dakika;
+
+                for (let i = 0; i < gunlukSayi; i++) {
+                    const yeniSaat = Math.floor(toplamDakika / 60) % 24;
+                    const yeniDakika = toplamDakika % 60;
+                    saatler.push(`${String(yeniSaat).padStart(2, '0')}:${String(yeniDakika).padStart(2, '0')}`);
+                    toplamDakika += saatArasi * 60;
+                }
+
+                return saatler;
+            };
+
+            // Form değişikliklerinde saatleri güncelle
+            useEffect(() => {
+                if (formData.ilkSaat && formData.gunlukSayi && formData.saatArasi) {
+                    const yeniSaatler = hesaplaSaatler(formData.ilkSaat, formData.gunlukSayi, formData.saatArasi);
+                    setFormData(prev => ({ ...prev, saatler: yeniSaatler }));
+                }
+            }, [formData.ilkSaat, formData.gunlukSayi, formData.saatArasi]);
+
+            // Kalan gün hesapla
+            const kalanGunHesapla = (ilac) => {
+                const gunlukKullanim = ilac.dozMiktar * ilac.gunlukSayi;
+                const kalanGun = Math.floor(ilac.toplamStok / gunlukKullanim);
+                return kalanGun;
+            };
+
+            // Hatırlatmaları kontrol et
+            useEffect(() => {
+                const checkReminders = () => {
+                    const now = new Date();
+                    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                    
+                    ilaclar.forEach(ilac => {
+                        ilac.saatler.forEach(ilacSaati => {
+                            // 1 saat önce hatırlatma
+                            if (ilac.birSaatOnce) {
+                                const birSaatOnce = hesaplaBirSaatOnce(ilacSaati);
+                                if (currentTime === birSaatOnce) {
+                                    gonderBildirim(ilac, '1 saat sonra', '⏰');
+                                }
+                            }
+
+                            // 5 dakika önce hatırlatma
+                            if (ilac.besOnce) {
+                                const besOnce = hesaplaBesDkOnce(ilacSaati);
+                                if (currentTime === besOnce) {
+                                    gonderBildirim(ilac, '5 dakika sonra', '⚠️');
+                                }
+                            }
+
+                            // Tam zamanında
+                            if (currentTime === ilacSaati) {
+                                gonderBildirim(ilac, 'ŞİMDİ', '🔔');
+                                setShowNotification({
+                                    isim: ilac.isim,
+                                    doz: `${ilac.dozMiktar} ${getBirim(ilac.tur)}`,
+                                    tur: ilac.tur,
+                                    id: ilac.id
+                                });
+                            }
+                        });
+                    });
+                };
+
+                const interval = setInterval(checkReminders, 60000);
+                checkReminders();
+
+                return () => clearInterval(interval);
+            }, [ilaclar]);
+
+            const hesaplaBirSaatOnce = (saat) => {
+                const [s, d] = saat.split(':').map(Number);
+                let yeniSaat = s - 1;
+                if (yeniSaat < 0) yeniSaat = 23;
+                return `${String(yeniSaat).padStart(2, '0')}:${String(d).padStart(2, '0')}`;
+            };
+
+            const hesaplaBesDkOnce = (saat) => {
+                const [s, d] = saat.split(':').map(Number);
+                let yeniDakika = d - 5;
+                let yeniSaat = s;
+                if (yeniDakika < 0) {
+                    yeniDakika = 60 + yeniDakika;
+                    yeniSaat = s - 1;
+                    if (yeniSaat < 0) yeniSaat = 23;
+                }
+                return `${String(yeniSaat).padStart(2, '0')}:${String(yeniDakika).padStart(2, '0')}`;
+            };
+
+            const gonderBildirim = (ilac, zaman, emoji) => {
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    new Notification(`${emoji} İlaç Hatırlatma: ${ilac.isim}`, {
+                        body: `${zaman} ${ilac.dozMiktar} ${getBirim(ilac.tur)} almanız gerekiyor`,
+                        icon: getTurIcon(ilac.tur),
+                        vibrate: [200, 100, 200]
+                    });
+                }
+            };
+
+            const getBirim = (tur) => {
+                return ilacTurleri.find(t => t.value === tur)?.birim || 'adet';
+            };
+
+            const getTurIcon = (tur) => {
+                return ilacTurleri.find(t => t.value === tur)?.icon || '💊';
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                
+                if (editingId) {
+                    const updated = ilaclar.map(ilac => 
+                        ilac.id === editingId ? { ...formData, id: editingId } : ilac
+                    );
+                    saveIlaclar(updated);
+                    setEditingId(null);
+                } else {
+                    const yeniIlac = {
+                        ...formData,
+                        id: Date.now(),
+                        eklemeTarihi: new Date().toISOString()
+                    };
+                    saveIlaclar([...ilaclar, yeniIlac]);
+                }
+                
+                resetForm();
+                setShowAddForm(false);
+            };
+
+            const resetForm = () => {
+                setFormData({
+                    isim: '',
+                    tur: 'tablet',
+                    dozMiktar: 1,
+                    toplamStok: 30,
+                    gunlukSayi: 3,
+                    ilkSaat: '09:00',
+                    saatArasi: 8,
+                    birSaatOnce: true,
+                    besOnce: true,
+                    saatler: []
+                });
+            };
+
+            const handleEdit = (ilac) => {
+                setFormData({ ...ilac });
+                setEditingId(ilac.id);
+                setShowAddForm(true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            };
+
+            const handleDelete = (id) => {
+                if (confirm('Bu ilacı silmek istediğinizden emin misiniz?')) {
+                    saveIlaclar(ilaclar.filter(ilac => ilac.id !== id));
+                }
+            };
+
+            const ilacAl = (id) => {
+                const updated = ilaclar.map(ilac => {
+                    if (ilac.id === id) {
+                        const yeniStok = ilac.toplamStok - ilac.dozMiktar;
+                        return { ...ilac, toplamStok: Math.max(0, yeniStok) };
+                    }
+                    return ilac;
+                });
+                saveIlaclar(updated);
+                
+                if (showNotification && showNotification.id === id) {
+                    setShowNotification(null);
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4 pb-8 safe-area">
+                    {/* Bildirim Pop-up */}
+                    {showNotification && (
+                        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+                            <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full animate-pulse-slow">
+                                <div className="text-center">
+                                    <div className="text-7xl mb-4">{getTurIcon(showNotification.tur)}</div>
+                                    <h2 className="text-3xl font-bold text-gray-800 mb-2">İLAÇ ZAMANI!</h2>
+                                    <p className="text-2xl text-gray-700 mb-2 font-semibold">{showNotification.isim}</p>
+                                    <p className="text-xl text-indigo-600 mb-6 font-bold">{showNotification.doz}</p>
+                                    <div className="flex gap-3">
+                                        <button
+                                            onClick={() => ilacAl(showNotification.id)}
+                                            className="flex-1 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white py-5 rounded-2xl text-xl font-bold shadow-lg active:scale-95 transition-all"
+                                        >
+                                            ✓ Aldım
+                                        </button>
+                                        <button
+                                            onClick={() => setShowNotification(null)}
+                                            className="px-8 bg-gray-300 hover:bg-gray-400 text-gray-700 py-5 rounded-2xl text-xl font-bold active:scale-95 transition-all"
+                                        >
+                                            Sonra
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="max-w-5xl mx-auto">
+                        {/* Header */}
+                        <div className="bg-white rounded-3xl shadow-xl p-6 mb-6">
+                            <div className="flex items-center justify-between flex-wrap gap-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="bg-gradient-to-br from-indigo-600 to-purple-600 p-3 rounded-2xl shadow-lg">
+                                        <Icon name="pill" size={32} className="text-white" />
+                                    </div>
+                                    <div>
+                                        <h1 className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                                            İlaç Hatırlatıcı Pro
+                                        </h1>
+                                        <p className="text-sm md:text-base text-gray-500">Akıllı hatırlatma ve stok takibi</p>
+                                    </div>
+                                </div>
+                                <button
+                                    onClick={() => {
+                                        setShowAddForm(!showAddForm);
+                                        if (!showAddForm) {
+                                            setEditingId(null);
+                                            resetForm();
+                                        }
+                                    }}
+                                    className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-6 py-3 rounded-2xl flex items-center gap-2 text-lg font-semibold shadow-lg transition-all active:scale-95"
+                                >
+                                    <Icon name={showAddForm ? 'x' : 'plus'} size={24} />
+                                    {showAddForm ? 'İptal' : 'İlaç Ekle'}
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Add/Edit Form */}
+                        {showAddForm && (
+                            <div className="bg-white rounded-3xl shadow-xl p-6 md:p-8 mb-6">
+                                <h2 className="text-xl md:text-2xl font-bold text-gray-800 mb-6">
+                                    {editingId ? '✏️ İlaç Düzenle' : '➕ Yeni İlaç Ekle'}
+                                </h2>
+                                <form onSubmit={handleSubmit} className="space-y-6">
+                                    {/* İlaç Adı */}
+                                    <div>
+                                        <label className="block text-base md:text-lg font-semibold text-gray-700 mb-2">
+                                            İlaç Adı
+                                        </label>
+                                        <input
+                                            type="text"
+                                            required
+                                            value={formData.isim}
+                                            onChange={(e) => setFormData({ ...formData, isim: e.target.value })}
+                                            className="w-full px-4 py-3 text-base md:text-lg border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none"
+                                            placeholder="Örn: Aspirin, Parol"
+                                        />
+                                    </div>
+
+                                    {/* İlaç Türü */}
+                                    <div>
+                                        <label className="block text-base md:text-lg font-semibold text-gray-700 mb-3">
+                                            İlaç Türü
+                                        </label>
+                                        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                                            {ilacTurleri.map(tur => (
+                                                <button
+                                                    key={tur.value}
+                                                    type="button"
+                                                    onClick={() => setFormData({ ...formData, tur: tur.value })}
+                                                    className={`p-4 rounded-xl border-2 transition-all ${
+                                                        formData.tur === tur.value
+                                                            ? 'border-indigo-600 bg-indigo-50 shadow-lg'
+                                                            : 'border-gray-200 bg-white hover:border-indigo-300'
+                                                    }`}
+                                                >
+                                                    <div className="text-3xl mb-1">{tur.icon}</div>
+                                                    <div className="text-sm font-semibold">{tur.label}</div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Doz ve Stok */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-base md:text-lg font-semibold text-gray-700 mb-2">
+                                                Her Dozda Kaç {getBirim(formData.tur)}?
+                                            </label>
+                                            <div className="relative">
+                                                <input
+                                                    type="number"
+                                                    required
+                                                    min="0.1"
+                                                    step="0.1"
+                                                    inputMode="decimal"
+                                                    value={formData.dozMiktar}
+                                                    onChange={(e) => setFormData({ ...formData, dozMiktar: parseFloat(e.target.value) || 0 })}
+                                                    className="w-full px-4 py-3 pr-20 text-base md:text-lg border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none"
+                                                    placeholder="1"
+                                                />
+                                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 font-semibold pointer-events-none">
+                                                    {getBirim(formData.tur)}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-gray-500 mt-1">💡 Örn: 1 tablet, 5 ml, 2.5 damla</p>
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-base md:text-lg font-semibold text-gray-700 mb-2">
+                                                Toplam Stok
+                                            </label>
+                                            <div className="relative">
+                                                <input
+                                                    type="number"
+                                                    required
+                                                    min="0"
+                                                    step="0.1"
+                                                    inputMode="decimal"
+                                                    value={formData.toplamStok}
+                                                    onChange={(e) => setFormData({ ...formData, toplamStok: parseFloat(e.target.value) || 0 })}
+                                                    className="w-full px-4 py-3 pr-20 text-base md:text-lg border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none"
+                                                    placeholder="30"
+                                                />
+                                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 font-semibold pointer-events-none">
+                                                    {getBirim(formData.tur)}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-gray-500 mt-1">💡 Kutuda/Şişede ne kadar var?</p>
+                                        </div>
+                                    </div>
+
+                                    {/* Kullanım Sıklığı */}
+                                    <div className="bg-indigo-50 rounded-2xl p-5">
+                                        <h3 className="text-lg font-bold text-indigo-900 mb-4">⏰ Kullanım Zamanları</h3>
+                                        
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                    Günde Kaç Kez?
+                                                </label>
+                                                <select
+                                                    value={formData.gunlukSayi}
+                                                    onChange={(e) => setFormData({ ...formData, gunlukSayi: parseInt(e.target.value) })}
+                                                    className="w-full px-4 py-3 text-lg border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none bg-white"
+                                                >
+                                                    {[1, 2, 3, 4, 5, 6].map(n => (
+                                                        <option key={n} value={n}>{n}x</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                    İlk Doz Saati
+                                                </label>
+                                                <input
+                                                    type="time"
+                                                    required
+                                                    value={formData.ilkSaat}
+                                                    onChange={(e) => setFormData({ ...formData, ilkSaat: e.target.value })}
+                                                    className="w-full px-4 py-3 text-lg border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                                    Kaç Saatte Bir?
+                                                </label>
+                                                <select
+                                                    value={formData.saatArasi}
+                                                    onChange={(e) => setFormData({ ...formData, saatArasi: parseInt(e.target.value) })}
+                                                    className="w-full px-4 py-3 text-lg border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none bg-white"
+                                                >
+                                                    {[4, 6, 8, 12, 24].map(s => (
+                                                        <option key={s} value={s}>{s} saat</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        {/* Otomatik hesaplanan saatler */}
+                                        {formData.saatler.length > 0 && (
+                                            <div className="bg-white rounded-xl p-4">
+                                                <p className="text-sm font-semibold text-gray-600 mb-2">📅 Kullanım Saatleri:</p>
+                                                <div className="flex flex-wrap gap-2">
+                                                    {formData.saatler.map((saat, index) => (
+                                                        <span key={index} className="bg-indigo-600 text-white px-4 py-2 rounded-lg font-bold text-lg">
+                                                            {index + 1}. {saat}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Hatırlatma Ayarları */}
+                                    <div className="bg-amber-50 rounded-2xl p-5">
+                                        <h3 className="text-lg font-bold text-amber-900 mb-4">🔔 Hatırlatma Ayarları</h3>
+                                        <div className="space-y-3">
+                                            <label className="flex items-center gap-3 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={formData.birSaatOnce}
+                                                    onChange={(e) => setFormData({ ...formData, birSaatOnce: e.target.checked })}
+                                                    className="w-6 h-6 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                                />
+                                                <span className="text-base font-semibold text-gray-700">
+                                                    ⏰ 1 saat önce hatırlat (yanına almayı unutma!)
+                                                </span>
+                                            </label>
+                                            <label className="flex items-center gap-3 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={formData.besOnce}
+                                                    onChange={(e) => setFormData({ ...formData, besOnce: e.target.checked })}
+                                                    className="w-6 h-6 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                                />
+                                                <span className="text-base font-semibold text-gray-700">
+                                                    ⚠️ 5 dakika önce hatırlat (hazırlan!)
+                                                </span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    {/* Hesaplama Özeti */}
+                                    {formData.toplamStok > 0 && formData.dozMiktar > 0 && (
+                                        <div className="bg-green-50 border-2 border-green-200 rounded-2xl p-5">
+                                            <h3 className="text-lg font-bold text-green-900 mb-2">📊 Stok Hesabı</h3>
+                                            <div className="grid grid-cols-2 gap-4 text-center">
+                                                <div>
+                                                    <p className="text-sm text-gray-600">Günlük Kullanım</p>
+                                                    <p className="text-2xl font-bold text-green-700">
+                                                        {formData.dozMiktar * formData.gunlukSayi} {getBirim(formData.tur)}
+                                                    </p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-sm text-gray-600">İlaç Yeter</p>
+                                                    <p className="text-2xl font-bold text-green-700">
+                                                        ~{Math.floor(formData.toplamStok / (formData.dozMiktar * formData.gunlukSayi))} gün
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Kaydet Butonu */}
+                                    <div className="flex gap-3 pt-4">
+                                        <button
+                                            type="submit"
+                                            className="flex-1 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white py-4 rounded-xl text-base md:text-lg font-semibold shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2"
+                                        >
+                                            <Icon name="check" size={24} />
+                                            {editingId ? 'Güncelle' : 'Kaydet'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setShowAddForm(false);
+                                                setEditingId(null);
+                                                resetForm();
+                                            }}
+                                            className="px-6 bg-gray-200 hover:bg-gray-300 text-gray-700 py-4 rounded-xl transition-all active:scale-95"
+                                        >
+                                            <Icon name="x" size={24} />
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        )}
+
+                        {/* İlaç Listesi */}
+                        {ilaclar.length === 0 ? (
+                            <div className="bg-white rounded-3xl shadow-xl p-12 text-center">
+                                <Icon name="pill" size={64} className="mx-auto text-gray-300 mb-4" />
+                                <h3 className="text-xl md:text-2xl font-bold text-gray-400 mb-2">Henüz ilaç eklenmedi</h3>
+                                <p className="text-gray-400 text-base md:text-lg">Yukarıdaki "İlaç Ekle" butonuna tıklayarak başlayın</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-4">
+                                {ilaclar.map(ilac => {
+                                    const kalanGun = kalanGunHesapla(ilac);
+                                    const kritikStok = kalanGun <= 3;
+                                    const stokBitti = ilac.toplamStok <= 0;
+
+                                    return (
+                                        <div key={ilac.id} className={`bg-white rounded-3xl shadow-xl p-6 border-2 ${stokBitti ? 'border-red-300' : kritikStok ? 'border-amber-300' : 'border-transparent'}`}>
+                                            <div className="flex items-start justify-between mb-4">
+                                                <div className="flex items-center gap-3 flex-1">
+                                                    <div className="text-4xl">{getTurIcon(ilac.tur)}</div>
+                                                    <div>
+                                                        <h3 className="text-xl md:text-2xl font-bold text-gray-800">{ilac.isim}</h3>
+                                                        <p className="text-base md:text-lg text-gray-600">
+                                                            {ilac.dozMiktar} {getBirim(ilac.tur)} / doz
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex gap-2">
+                                                    <button
+                                                        onClick={() => handleEdit(ilac)}
+                                                        className="p-3 bg-blue-100 hover:bg-blue-200 text-blue-600 rounded-xl transition-all active:scale-95"
+                                                    >
+                                                        <Icon name="edit" size={20} />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleDelete(ilac.id)}
+                                                        className="p-3 bg-red-100 hover:bg-red-200 text-red-600 rounded-xl transition-all active:scale-95"
+                                                    >
+                                                        <Icon name="trash" size={20} />
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {/* İstatistikler */}
+                                            <div className="grid grid-cols-3 gap-3 mb-4">
+                                                <div className="bg-indigo-50 rounded-xl p-4 text-center">
+                                                    <p className="text-xs text-gray-600 mb-1">Günde</p>
+                                                    <p className="text-xl md:text-2xl font-bold text-indigo-600">{ilac.gunlukSayi}x</p>
+                                                </div>
+                                                <div className={`rounded-xl p-4 text-center ${stokBitti ? 'bg-red-50' : kritikStok ? 'bg-amber-50' : 'bg-green-50'}`}>
+                                                    <p className="text-xs text-gray-600 mb-1">Kalan</p>
+                                                    <p className={`text-xl md:text-2xl font-bold ${stokBitti ? 'text-red-600' : kritikStok ? 'text-amber-600' : 'text-green-600'}`}>
+                                                        {ilac.toplamStok}
+                                                    </p>
+                                                    <p className="text-xs text-gray-600">{getBirim(ilac.tur)}</p>
+                                                </div>
+                                                <div className={`rounded-xl p-4 text-center ${stokBitti ? 'bg-red-50' : kritikStok ? 'bg-amber-50' : 'bg-blue-50'}`}>
+                                                    <p className="text-xs text-gray-600 mb-1">Yeter</p>
+                                                    <p className={`text-xl md:text-2xl font-bold ${stokBitti ? 'text-red-600' : kritikStok ? 'text-amber-600' : 'text-blue-600'}`}>
+                                                        {kalanGun}
+                                                    </p>
+                                                    <p className="text-xs text-gray-600">gün</p>
+                                                </div>
+                                            </div>
+
+                                            {/* Hatırlatma Saatleri */}
+                                            <div className="mb-4">
+                                                <p className="text-sm font-semibold text-gray-600 mb-2 flex items-center gap-2">
+                                                    <Icon name="bell" size={16} />
+                                                    Kullanım Saatleri ({ilac.saatArasi} saatte bir)
+                                                </p>
+                                                <div className="flex flex-wrap gap-2">
+                                                    {ilac.saatler.map((saat, index) => (
+                                                        <span key={index} className="bg-indigo-100 text-indigo-700 px-3 md:px-4 py-2 rounded-lg font-semibold text-base md:text-lg">
+                                                            {index + 1}. {saat}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                                {ilac.birSaatOnce && (
+                                                    <p className="text-xs text-gray-500 mt-2">⏰ 1 saat önceden hatırlatma aktif</p>
+                                                )}
+                                                {ilac.besOnce && (
+                                                    <p className="text-xs text-gray-500">⚠️ 5 dakika önceden hatırlatma aktif</p>
+                                                )}
+                                            </div>
+
+                                            {/* Uyarılar */}
+                                            {kritikStok && !stokBitti && (
+                                                <div className="bg-amber-100 border-2 border-amber-300 rounded-xl p-3 mb-4">
+                                                    <p className="text-amber-800 font-semibold text-sm">
+                                                        ⚠️ Stok azalıyor! Yeni reçete almayı unutmayın.
+                                                    </p>
+                                                </div>
+                                            )}
+                                            {stokBitti && (
+                                                <div className="bg-red-100 border-2 border-red-300 rounded-xl p-3 mb-4">
+                                                    <p className="text-red-800 font-bold text-sm">
+                                                        🚨 STOK BİTTİ! Yeni ilaç alın ve stoku güncelleyin.
+                                                    </p>
+                                                </div>
+                                            )}
+
+                                            {/* İlaç Al Butonu */}
+                                            <button
+                                                onClick={() => ilacAl(ilac.id)}
+                                                disabled={stokBitti}
+                                                className={`w-full py-4 rounded-xl text-base md:text-lg font-bold transition-all ${
+                                                    stokBitti
+                                                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                                        : 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white shadow-lg active:scale-95'
+                                                }`}
+                                            >
+                                                {stokBitti ? '🚫 Stok Bitti - Yeni Alın' : '✓ İlacı Aldım'}
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* Bilgi Notları */}
+                        <div className="space-y-4 mt-6">
+                            <div className="bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200 rounded-2xl p-4 md:p-6">
+                                <p className="text-amber-900 text-sm md:text-base">
+                                    💡 <strong>Akıllı Hatırlatma:</strong> İlaç saatinden 1 saat önce ve 5 dakika önce bildirim alacaksınız. Böylece dışarıdaysanız ilacı yanınıza almayı unutmazsınız!
+                                </p>
+                            </div>
+                            
+                            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-2xl p-4 md:p-6">
+                                <p className="text-blue-900 text-sm md:text-base">
+                                    📱 <strong>Ana Ekrana Ekle:</strong> Bu sayfayı telefonunuzun ana ekranına ekleyerek tam bir uygulama gibi kullanabilirsiniz!
+                                    <br/><br/>
+                                    <span className="text-sm">
+                                        <strong>iPhone:</strong> Safari → Paylaş → Ana Ekrana Ekle<br/>
+                                        <strong>Android:</strong> Chrome → Menü (⋮) → Ana ekrana ekle
+                                    </span>
+                                </p>
+                            </div>
+
+                            <div className="bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-2xl p-4 md:p-6">
+                                <p className="text-green-900 text-sm md:text-base">
+                                    📊 <strong>Otomatik Hesaplama:</strong> Her ilaç için kalan gün sayısını otomatik hesaplıyoruz. Stok bitiminden önce uyarı alacaksınız!
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<IlacHatirlatici />, document.getElementById('root'));
+    </script>
+</body>
+</html>
